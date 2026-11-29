@@ -30,7 +30,7 @@ export default async function DomainsPage({
     <>
       <PageHeader
         title="Domains"
-        description="Delivery health per sending domain. Bounce bars fill at 10%, where SES may pause sending."
+        description="Delivery health per sending domain. Bounce bars show hard bounces, the ones AWS counts, and fill at 10%, where SES may pause sending."
         actions={<RangeTabs current={range} basePath="/domains" />}
       />
 
@@ -71,7 +71,7 @@ export default async function DomainsPage({
                   <RateBar value={r.deliveryRate} tone={deliveryTone(r.deliveryRate)} />
                 </td>
                 <td>
-                  <RateBar value={r.bounceRate} scaleMax={10} tone={bounceTone(r.bounceRate)} />
+                  <RateBar value={r.hardBounceRate} scaleMax={10} tone={bounceTone(r.hardBounceRate)} />
                   <div className="t-caption num mt-0.5 text-right">
                     {fmt(r.hardBounced)} hard · {fmt(r.softBounced)} soft
                   </div>

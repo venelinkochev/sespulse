@@ -29,17 +29,17 @@ const RANGE_LABEL: Record<Range, string> = {
 
 function bounceDetail(stats: OverviewStats) {
   if (stats.bounced === 0) return "No bounces.";
-  const parts = [
-    `${fmt(stats.hardBounced)} hard`,
-    `${fmt(stats.softBounced)} soft`,
-  ];
+  const excluded = [`${fmt(stats.softBounced)} soft`];
   if (stats.undeterminedBounced > 0) {
-    parts.push(`${fmt(stats.undeterminedBounced)} undetermined`);
+    excluded.push(`${fmt(stats.undeterminedBounced)} undetermined`);
   }
   return (
     <>
-      <span className="text-fg">{fmt(stats.bounced)} bounced</span>
-      <span className="text-fg-subtle"> · {parts.join(" · ")}</span>
+      <span className="text-fg">{fmt(stats.hardBounced)} hard bounced</span>
+      <span className="text-fg-subtle">
+        {" "}
+        · {excluded.join(" · ")} not counted by AWS
+      </span>
     </>
   );
 }
@@ -105,13 +105,13 @@ export default async function OverviewPage({
       </MetricStrip>
 
       <section>
-        <SectionTitle description="AWS reviews your account at the first marker and may pause sending at the second. Rates are per message sent in this range.">
+        <SectionTitle description="AWS reviews your account at the first marker and may pause sending at the second. Rates are per message sent in this range. Like AWS, the bounce rate counts hard bounces only.">
           Sending reputation
         </SectionTitle>
         <div className="grid gap-4 lg:grid-cols-2">
           <ReputationGauge
             label="Bounce rate"
-            value={stats.bounceRate}
+            value={stats.hardBounceRate}
             detail={bounceDetail(stats)}
             thresholds={{ elevated: 2, review: 5, pause: 10 }}
             sampleSize={stats.totalSent}
