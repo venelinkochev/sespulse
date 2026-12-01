@@ -37,11 +37,13 @@ so you can answer questions like:
   configurable), and a chart of daily (or hourly) volume split into
   delivered, bounced and other
 - **Sending reputation gauges** — bounce and complaint rates plotted
-  against the [SES thresholds](https://docs.aws.amazon.com/ses/latest/dg/reputationdashboard-faqs.html)
+  against the [SES thresholds](https://docs.aws.amazon.com/ses/latest/dg/faqs-enforcement.html)
   where AWS reviews your account (5% / 0.1%) and may pause sending
-  (10% / 0.5%), so you see how close you are before AWS emails you
+  (10% / 0.5%), so you see how close you are before AWS emails you. The
+  bounce rate counts hard bounces only, as AWS does; soft bounces are shown
+  next to it but don't move the gauge
 - **Per-domain breakdown** — the same metrics per sending domain, with
-  inline bars for delivery and bounce rates
+  inline bars for delivery and hard-bounce rates
 - **Email logs** — filter by sending domain, latest event type, or free-text
   (subject / from / recipient); drill into any message to see its event
   timeline with bounce diagnostics and open/click IPs
@@ -351,10 +353,46 @@ URL is wrong, or the IAM policy is missing `sqs:ReceiveMessage`. "Not seen"
 on a fresh install means the worker has never completed a poll.
 
 **Bounce/complaint thresholds?**
-The Overview cards turn yellow/red based on
-[SES's reputation thresholds](https://docs.aws.amazon.com/ses/latest/dg/reputationdashboard-faqs.html):
-≥ 5% bounce rate or ≥ 0.1% complaint rate is the danger zone where SES
-may pause your sending.
+The Overview gauges follow
+[SES's reputation thresholds](https://docs.aws.amazon.com/ses/latest/dg/faqs-enforcement.html):
+
+| | Bounce rate | Complaint rate |
+| --- | --- | --- |
+| AWS puts the account under review | ≥ 5% | ≥ 0.1% |
+| AWS may pause sending | ≥ 10% | ≥ 0.5% |
+
+The bounce gauge also turns yellow at 2%, the level AWS recommends staying
+under. The bounce bars on the Domains page use the same 2% and 5% steps.
+
+**Which bounces count toward the bounce rate?**
+The same ones AWS counts: hard bounces, which SES reports with bounce type
+`Permanent`. These are shown but left out of the rate:
+
+- **Soft bounces** (`Transient`): mailbox full, server unavailable,
+  auto-replies.
+- **Undetermined bounces**: SES couldn't tell why the message bounced.
+- **Suppressed sends** (sub-type `OnAccountSuppressionList`): SES refused the
+  send because the address is on your
+  [account-level suppression list](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html).
+  SES reports these as permanent bounces, but doesn't count them toward your
+  bounce rate.
+
+Bounces from the *global* suppression list (sub-type `Suppressed`) do count,
+as they do for AWS. In Email Logs, Recipients and the CSV export, a suppressed
+send still shows as a hard bounce, because for that address it is one.
+
+**Why doesn't the bounce rate match the SES console?**
+It should be close, but two differences remain:
+
+- AWS leaves out bounces to domains you have verified in SES. SESPulse
+  doesn't know which domains those are, so it counts them. Its rate can read
+  slightly higher.
+- AWS measures over a "representative volume" of your recent mail, not a
+  fixed time window. SESPulse measures over the range you select (24h, 7d or
+  30d), so the two can move at different speeds.
+
+When the two disagree, the SES console (or the `Reputation.BounceRate`
+CloudWatch metric) is the number AWS acts on.
 
 **How do I rotate or backfill?**
 Events older than the queue's retention (default 4 days) and never seen by
