@@ -16,6 +16,8 @@ export interface OverviewStats {
   rejected: number;
   deliveryRate: number;
   bounceRate: number;
+  // Hard bounces only: the rate AWS measures against its review and pause thresholds.
+  hardBounceRate: number;
   complaintRate: number;
   openRate: number;
   clickRate: number;
@@ -135,6 +137,7 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
     rejected,
     deliveryRate: safe(delivered, totalSent),
     bounceRate: safe(bounced, totalSent),
+    hardBounceRate: safe(hardBounced, totalSent),
     complaintRate: safe(complained, totalSent),
     openRate: safe(opened, delivered),
     clickRate: safe(clicked, delivered),
@@ -153,6 +156,7 @@ export interface DomainRow {
   clicked: number;
   deliveryRate: number;
   bounceRate: number;
+  hardBounceRate: number;
   openRate: number;
 }
 
@@ -209,6 +213,7 @@ export async function getDomainStats(range: Range): Promise<DomainRow[]> {
       clicked,
       deliveryRate: pct(delivered, sent),
       bounceRate: pct(bounced, sent),
+      hardBounceRate: pct(hardBounced, sent),
       openRate: pct(opened, delivered),
     };
   });
