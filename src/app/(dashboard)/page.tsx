@@ -29,7 +29,7 @@ const RANGE_LABEL: Record<Range, string> = {
 
 function bounceDetail(stats: OverviewStats) {
   if (stats.bounced === 0) return "No bounces.";
-  // Bounces the rate leaves out, as AWS does.
+  // Bounces the rate leaves out, as AWS does. Shown muted next to the hard count.
   const excluded: string[] = [];
   if (stats.softBounced > 0) excluded.push(`${fmt(stats.softBounced)} soft`);
   if (stats.undeterminedBounced > 0) {
@@ -40,9 +40,9 @@ function bounceDetail(stats: OverviewStats) {
   }
   return (
     <>
-      <span className="text-fg">{fmt(stats.hardBounced)} hard bounced</span>
+      <span className="text-fg">{fmt(stats.hardBounced)} hard</span>
       {excluded.length > 0 && (
-        <span className="text-fg-subtle"> · not in the rate: {excluded.join(" · ")}</span>
+        <span className="text-fg-subtle"> · {excluded.join(" · ")}</span>
       )}
     </>
   );
@@ -109,7 +109,7 @@ export default async function OverviewPage({
       </MetricStrip>
 
       <section>
-        <SectionTitle description="AWS reviews your account at the first marker and may pause sending at the second. Rates are per message sent in this range. Like AWS, the bounce rate counts hard bounces only, and not sends to addresses on your account-level suppression list.">
+        <SectionTitle description="How close you are to the rates where AWS reviews or pauses an account. Only hard bounces count.">
           Sending reputation
         </SectionTitle>
         <div className="grid gap-4 lg:grid-cols-2">
