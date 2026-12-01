@@ -74,6 +74,7 @@ export default async function DomainsPage({
                   <RateBar value={r.hardBounceRate} scaleMax={10} tone={bounceTone(r.hardBounceRate)} />
                   <div className="t-caption num mt-0.5 text-right">
                     {fmt(r.hardBounced)} hard · {fmt(r.softBounced)} soft
+                    {r.suppressedBounced > 0 && ` · ${fmt(r.suppressedBounced)} suppressed`}
                   </div>
                 </td>
                 <td

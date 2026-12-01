@@ -7,9 +7,12 @@ export interface OverviewStats {
   recipientCount: number;
   delivered: number;
   bounced: number;
+  // Hard bounces that count toward the AWS bounce rate (see countsAsHardBounce).
   hardBounced: number;
   softBounced: number;
   undeterminedBounced: number;
+  // Sends SES refused because the address is on the account-level suppression list.
+  suppressedBounced: number;
   complained: number;
   opened: number;
   clicked: number;
@@ -61,6 +64,19 @@ const hasFailure = sql`EXISTS (
     AND ef.event_type IN ('Bounce','Complaint','Reject')
 )`;
 
+// The bounces AWS counts toward the account bounce rate: permanent ones,
+// except sends SES refused because the address is on the account-level
+// suppression list. Those arrive as Permanent bounces too, but AWS leaves
+// them out of Reputation.BounceRate. Bounces from the global suppression list
+// (sub-type "Suppressed") do count.
+// https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html
+const isAccountSuppressed = sql`(e.event_type = 'Bounce' AND e.bounce_sub_type = 'OnAccountSuppressionList')`;
+const countsAsHardBounce = sql`(
+  e.event_type = 'Bounce'
+  AND e.bounce_type = 'Permanent'
+  AND e.bounce_sub_type IS DISTINCT FROM 'OnAccountSuppressionList'
+)`;
+
 export async function getOverview(range: Range): Promise<OverviewStats> {
   const interval = intervalFor(range);
   const rows = await db.execute<{
@@ -71,6 +87,7 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
     hard_bounced: string;
     soft_bounced: string;
     undetermined_bounced: string;
+    suppressed_bounced: string;
     complained: string;
     opened: string;
     clicked: string;
@@ -87,9 +104,10 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
       (SELECT COALESCE(SUM(COALESCE(array_length(to_addresses, 1), 0)), 0) FROM msgs)::text AS recipients,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Delivery' AND NOT ${hasFailure} THEN m.message_id END) AS delivered,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' THEN m.message_id END) AS bounced,
-      COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' AND e.bounce_type = 'Permanent' THEN m.message_id END) AS hard_bounced,
+      COUNT(DISTINCT CASE WHEN ${countsAsHardBounce} THEN m.message_id END) AS hard_bounced,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' AND e.bounce_type = 'Transient' THEN m.message_id END) AS soft_bounced,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' AND (e.bounce_type IS NULL OR e.bounce_type = 'Undetermined') THEN m.message_id END) AS undetermined_bounced,
+      COUNT(DISTINCT CASE WHEN ${isAccountSuppressed} THEN m.message_id END) AS suppressed_bounced,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Complaint' THEN m.message_id END) AS complained,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Open' THEN m.message_id END) AS opened,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Click' THEN m.message_id END) AS clicked,
@@ -106,6 +124,7 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
     hard_bounced: "0",
     soft_bounced: "0",
     undetermined_bounced: "0",
+    suppressed_bounced: "0",
     complained: "0",
     opened: "0",
     clicked: "0",
@@ -118,6 +137,7 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
   const hardBounced = Number(r.hard_bounced);
   const softBounced = Number(r.soft_bounced);
   const undeterminedBounced = Number(r.undetermined_bounced);
+  const suppressedBounced = Number(r.suppressed_bounced);
   const complained = Number(r.complained);
   const opened = Number(r.opened);
   const clicked = Number(r.clicked);
@@ -131,6 +151,7 @@ export async function getOverview(range: Range): Promise<OverviewStats> {
     hardBounced,
     softBounced,
     undeterminedBounced,
+    suppressedBounced,
     complained,
     opened,
     clicked,
@@ -151,6 +172,7 @@ export interface DomainRow {
   bounced: number;
   hardBounced: number;
   softBounced: number;
+  suppressedBounced: number;
   complained: number;
   opened: number;
   clicked: number;
@@ -169,6 +191,7 @@ export async function getDomainStats(range: Range): Promise<DomainRow[]> {
     bounced: string;
     hard_bounced: string;
     soft_bounced: string;
+    suppressed_bounced: string;
     complained: string;
     opened: string;
     clicked: string;
@@ -178,8 +201,9 @@ export async function getDomainStats(range: Range): Promise<DomainRow[]> {
       COUNT(DISTINCT m.message_id) AS sent,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Delivery' AND NOT ${hasFailure} THEN m.message_id END) AS delivered,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' THEN m.message_id END) AS bounced,
-      COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' AND e.bounce_type = 'Permanent' THEN m.message_id END) AS hard_bounced,
+      COUNT(DISTINCT CASE WHEN ${countsAsHardBounce} THEN m.message_id END) AS hard_bounced,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Bounce' AND e.bounce_type = 'Transient' THEN m.message_id END) AS soft_bounced,
+      COUNT(DISTINCT CASE WHEN ${isAccountSuppressed} THEN m.message_id END) AS suppressed_bounced,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Complaint' THEN m.message_id END) AS complained,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Open' THEN m.message_id END) AS opened,
       COUNT(DISTINCT CASE WHEN e.event_type = 'Click' THEN m.message_id END) AS clicked
@@ -197,6 +221,7 @@ export async function getDomainStats(range: Range): Promise<DomainRow[]> {
     const bounced = Number(r.bounced);
     const hardBounced = Number(r.hard_bounced);
     const softBounced = Number(r.soft_bounced);
+    const suppressedBounced = Number(r.suppressed_bounced);
     const complained = Number(r.complained);
     const opened = Number(r.opened);
     const clicked = Number(r.clicked);
@@ -208,6 +233,7 @@ export async function getDomainStats(range: Range): Promise<DomainRow[]> {
       bounced,
       hardBounced,
       softBounced,
+      suppressedBounced,
       complained,
       opened,
       clicked,

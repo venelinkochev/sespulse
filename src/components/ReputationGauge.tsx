@@ -1,6 +1,6 @@
 // SES reputation gauge: the rate plotted against the thresholds where AWS
 // puts an account under review and where it may pause sending.
-// https://docs.aws.amazon.com/ses/latest/dg/reputationdashboard-faqs.html
+// https://docs.aws.amazon.com/ses/latest/dg/faqs-enforcement.html
 
 export interface GaugeThresholds {
   elevated: number; // worth watching
